@@ -33,11 +33,26 @@ panel in the bottom 80 rows.
 
 ## Install
 
-Copy `picocraft.uf2` to the Pico 2 W: hold BOOTSEL, plug in USB, and copy
-the file to the `RP2350` drive. It also runs from
-PicoMultiLoader, and **Quit** in the pause menu goes
-back to the loader. An SD card (FAT32) is needed for saving; without one the
-game still runs.
+The build makes two things:
+
+- `build/picocraft.uf2`, the program.
+- `build/PicoCraft/` (also zipped as `build/PicoCraft.zip`), an app folder
+  with the UF2, `app.ini` and `icon.bmp`.
+
+How to install it:
+
+- **PicoMultiLoader:** copy the `PicoCraft` folder to the root of the SD card
+  (or unzip `PicoCraft.zip` there). Home shows it with its icon, version and
+  description, and the details screen reads the name and version from the
+  UF2. **Quit** in the pause menu goes back to the loader and leaves a
+  message (`PicoCraft: world 2 saved`) that the menu shows once.
+- **Other SD loaders** (uf2loader and similar): copy the same folder, or just
+  `picocraft.uf2`, wherever the loader looks. Quit uses the uf2loader
+  return-to-menu request, so it works there too.
+- **No loader:** hold BOOTSEL, plug in USB and copy `picocraft.uf2` to the
+  `RP2350` drive. Quit then just restarts the game.
+
+An SD card (FAT32) is needed for saving; without one the game still runs.
 
 ## Controls
 
@@ -76,7 +91,7 @@ Esc resumes. Q and X are shortcuts for save-and-quit and quit.
 | Clouds | Cloud layer on or off |
 | Colors | 18-bit or 16-bit pixels on the wire. 16-bit is a third less SPI traffic but may not work on every panel; it is never saved, so a reboot brings back 18-bit. |
 | Stats | Shows `R<n> L<n> MS` instead of the coordinates: average render time and time spent waiting for the LCD transfer, per frame |
-| Save / Save and quit / Quit | Quit returns to PicoMultiLoader |
+| Save / Save and quit / Quit | Quit returns to the loader (or restarts without one) |
 
 The status bar shows the time of day (top right) and the world slot (bottom
 right).
@@ -87,16 +102,21 @@ Edits are saved automatically every 60 s when something changed, and when
 you switch worlds or quit with save. Each save holds your position, the
 terrain seed, the time of day and every edited block (up to 4096).
 
-| File (SD card root) | Contents |
+| File (in `/PicoCraft/` on the SD card) | Contents |
 |---|---|
-| `picocraft.sav` | World 1 |
-| `picocraft2.sav` … `picocraft4.sav` | Worlds 2–4 |
-| `picocraft.cfg` | Menu settings |
+| `world1.sav` … `world4.sav` | Worlds 1–4 |
+| `settings.cfg` | Menu settings |
+
+The folder is created if it is missing, so saves stay in one place under any
+loader, and copying or deleting the `PicoCraft` folder takes them along.
+Older builds saved to the card root (`picocraft.sav`, `picocraft2.sav` …,
+`picocraft.cfg`); those are still loaded when the folder has no save for that
+slot, the next save goes to the folder, and the old files are left alone.
 
 Nothing is written to flash, so a loader and its files there are never
 touched. Without a card, saving shows `SAVE FAILED: CHECK SD CARD`. A fresh
 world 1 is Craft's original terrain; fresh worlds 2–4 get a random seed.
-Delete a `.sav` file to reset that world.
+Delete a `worldN.sav` file to reset that world.
 
 ## Build
 
@@ -108,7 +128,15 @@ cmake -G Ninja -DPICO_BOARD=pico2_w -DCMAKE_BUILD_TYPE=Release -B build
 ninja -C build
 ```
 
-This produces `build/picocraft.uf2`. The UF2 is made by
+This produces `build/picocraft.uf2` and the `build/PicoCraft/` app folder.
+The version is set once, as `PICOCRAFT_VERSION` in
+[CMakeLists.txt](CMakeLists.txt), and goes into both the UF2's binary info and
+`app.ini` (template: [pml/app.ini.in](pml/app.ini.in)). Pass
+`-DPICOCRAFT_AUTHOR="Your Name"` to set the author. The icon is drawn by
+[tools/make_icon.py](tools/make_icon.py) into `pml/icon.bmp`, using
+PicoMultiLoader's palette roles so it follows the loader's theme.
+
+The UF2 is made by
 [tools/elf2uf2.py](tools/elf2uf2.py) instead of picotool, because the
 picotool that the SDK builds with WinLibs gcc crashes.
 
@@ -147,7 +175,7 @@ To refresh the README pictures, copy the matching files from `out/` into
   - Try a lower `SYS_CLOCK_KHZ`, for example 200000.
   - Flash is slowed to clk_sys/3 at startup (`set_flash_timing` in main.c). At the board default of /2 (125 MHz) the game crashes.
 - **Save fails:** check that the card is in and FAT32. The save is written to a `.tmp` file and then renamed, so a failed or interrupted save keeps the previous one.
-- **Corrupt world after an update:** a save from an incompatible build. Delete the `.sav` file from the card. Saves from the previous format (`PCR2`) still load, as seed 0.
+- **Corrupt world after an update:** a save from an incompatible build. Delete the `.sav` file from the card (`/PicoCraft/worldN.sav`, or the old one in the root). Saves from the previous format (`PCR2`) still load, as seed 0.
 
 ## Layout
 

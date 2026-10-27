@@ -1,0 +1,12 @@
+; PicoMultiLoader app metadata (see PicoMultiLoader docs/apps.md).
+; CMake fills in the version; the build writes the app folder to
+; build/PicoCraft/. Copy that folder to the root of the SD card.
+[app]
+name     = PicoCraft
+author   = @PICOCRAFT_AUTHOR@
+version  = @PICOCRAFT_VERSION@
+category = Media
+icon     = icon.bmp
+binary   = picocraft.uf2
+board    = rp2350
+desc     = Voxel sandbox: explore, fly, build.

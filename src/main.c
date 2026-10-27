@@ -173,14 +173,20 @@ static void new_world(void) {
     show_message(save_world() ? "NEW WORLD" : "NEW WORLD (NOT SAVED)");
 }
 
-// Reboot into the PicoMultiLoader menu. Without the loader this just restarts
-// the game. Only called from the menu, so core1 is parked waiting for a job
-// and leaves scratch 1 alone.
-static void quit_to_loader(void) {
+// Reboot into the loader's menu. The scratch request is uf2loader's, which
+// PicoMultiLoader also accepts; without a loader this just restarts the game.
+// Only called from the menu, so core1 is parked waiting for a job and leaves
+// scratch 1 alone.
+static void quit_to_loader(bool saved) {
     HudInfo h = {.player = &player, .item_index = -1, .msg = "QUITTING..."};
     if (hud_update(&h)) {
         lcd_draw_panel(hud_render_line);
     }
+    char msg[40] = "PicoCraft: quit without saving";
+    if (saved) {
+        snprintf(msg, sizeof(msg), "PicoCraft: world %d saved", settings.slot);
+    }
+    save_exit_message(msg);
     watchdog_hw->scratch[3] = 0;   // not a freeze
     watchdog_hw->scratch[0] = PML_MENU_MAGIC;
     watchdog_hw->scratch[1] = 1;
@@ -348,13 +354,13 @@ int main(void) {
             case MENU_SAVE_QUIT:
                 if (save_world()) {
                     settings_save(&settings);
-                    quit_to_loader();
+                    quit_to_loader(true);
                 }
                 show_message("SAVE FAILED: X TO QUIT");
                 break;
             case MENU_QUIT:
                 settings_save(&settings);
-                quit_to_loader();
+                quit_to_loader(false);
                 break;
             }
             if (!paused) {

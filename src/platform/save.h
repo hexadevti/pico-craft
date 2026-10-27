@@ -25,4 +25,8 @@ bool save_write(int slot, const Player *p, const SaveInfo *info);
 bool settings_load(Settings *s);
 bool settings_save(const Settings *s);
 
+// One line for PicoMultiLoader to show when its menu opens (/pml/exit.txt).
+// Does nothing if the card has no /pml folder, so other loaders never see it.
+void save_exit_message(const char *msg);
+
 #endif

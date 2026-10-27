@@ -1,7 +1,12 @@
-// Saves are files on the SD card: /picocraft.sav for world 1 and
-// /picocraftN.sav for world N, each a 40-byte header and then the edit list.
-// Menu settings go to /picocraft.cfg. Nothing is written to flash, which
+// Saves are files on the SD card, in the /PicoCraft folder (the app folder
+// under PicoMultiLoader, created if missing under any other loader):
+// worldN.sav for world N, each a 40-byte header and then the edit list, and
+// settings.cfg for the menu settings. Nothing is written to flash, which
 // under PicoMultiLoader also holds the loader's Wi-Fi files.
+//
+// Older builds saved to the card root (/picocraft.sav, /picocraftN.sav,
+// /picocraft.cfg). Those are still read when the folder has no file yet, and
+// the next save goes to the folder. The old files are never deleted.
 //
 // A save is written to a .tmp file and then renamed, so a power cut leaves
 // either the old save or the new one. If it hits between removing the old
@@ -14,7 +19,11 @@
 #include "save.h"
 #include "sd.h"
 
-#define SETTINGS_PATH "/picocraft.cfg"
+#define SAVE_DIR "/PicoCraft"
+#define SETTINGS_PATH SAVE_DIR "/settings.cfg"
+#define LEGACY_SETTINGS_PATH "/picocraft.cfg"
+#define PML_DIR "/pml"
+#define PML_EXIT_PATH PML_DIR "/exit.txt"
 #define SAVE_MAGIC_V2 0x50435232u   // "PCR2": 32-byte header, seed 0
 #define SAVE_MAGIC 0x50435233u      // "PCR3"
 #define SETTINGS_MAGIC 0x50435331u  // "PCS1"
@@ -37,12 +46,21 @@ typedef struct {
 } SettingsFile;
 
 static void slot_path(char *buf, int len, int slot, const char *ext) {
+    snprintf(buf, len, SAVE_DIR "/world%d.%s", slot, ext);
+}
+
+static void legacy_slot_path(char *buf, int len, int slot, const char *ext) {
     if (slot <= 1) {
         snprintf(buf, len, "/picocraft.%s", ext);
     }
     else {
         snprintf(buf, len, "/picocraft%d.%s", slot, ext);
     }
+}
+
+static bool make_save_dir(void) {
+    FRESULT fr = f_mkdir(SAVE_DIR);
+    return fr == FR_OK || fr == FR_EXIST;
 }
 
 static bool write_file(const char *path, const Header *h) {
@@ -72,7 +90,7 @@ bool save_write(int slot, const Player *p, const SaveInfo *info) {
         .seed = info->seed,
         .time_of_day = info->time_of_day,
     };
-    if (!write_file(temp, &h)) {
+    if (!make_save_dir() || !write_file(temp, &h)) {
         return false;
     }
     FRESULT fr = f_unlink(save);
@@ -142,6 +160,11 @@ bool save_load(int slot, Player *p, SaveInfo *info) {
     if (read_file(save, p, info) || read_file(temp, p, info)) {
         return true;
     }
+    legacy_slot_path(save, sizeof(save), slot, "sav");
+    legacy_slot_path(temp, sizeof(temp), slot, "tmp");
+    if (read_file(save, p, info) || read_file(temp, p, info)) {
+        return true;
+    }
     world_edit_count = 0;
     return false;
 }
@@ -152,7 +175,8 @@ bool settings_load(Settings *s) {
         return false;
     }
     FIL f;
-    if (f_open(&f, SETTINGS_PATH, FA_READ) != FR_OK) {
+    if (f_open(&f, SETTINGS_PATH, FA_READ) != FR_OK &&
+        f_open(&f, LEGACY_SETTINGS_PATH, FA_READ) != FR_OK) {
         return false;
     }
     SettingsFile sf;
@@ -183,10 +207,25 @@ bool settings_save(const Settings *s) {
         .clouds = s->clouds, .stats = s->stats,
     };
     FIL f;
-    if (f_open(&f, SETTINGS_PATH, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) {
+    if (!make_save_dir() ||
+        f_open(&f, SETTINGS_PATH, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) {
         return false;
     }
     UINT n;
     bool ok = f_write(&f, &sf, sizeof(sf), &n) == FR_OK && n == sizeof(sf);
     return f_close(&f) == FR_OK && ok;
+}
+
+void save_exit_message(const char *msg) {
+    FILINFO fi;
+    if (!sd_mount() || f_stat(PML_DIR, &fi) != FR_OK || !(fi.fattrib & AM_DIR)) {
+        return;
+    }
+    FIL f;
+    if (f_open(&f, PML_EXIT_PATH, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) {
+        return;
+    }
+    UINT n;
+    f_write(&f, msg, strlen(msg), &n);
+    f_close(&f);
 }

@@ -18,6 +18,11 @@ The first full implementation is done for the RP2350. Online and multiplayer fea
   - **Saves now go to `/picocraft.sav` on the SD card**, never to flash. This uses FatFs R0.16 in `lib/fatfs` and an SD driver in `src/platform/sd.c`, both copied from PicoMultiLoader. This has not been tested yet.
   - SD saves confirmed working by the user.
   - IJKL movement and quitting to the loader from the pause menu are confirmed working. `multicore_reset_core1()` hung the quit, so it was removed; core1 is idle while paused.
+- PML packaging (untested on hardware):
+  - The build also writes `build/PicoCraft/` (app.ini from `pml/app.ini.in`, `pml/icon.bmp` from `tools/make_icon.py`, the UF2) and `build/PicoCraft.zip`. `pml_app.py check` passes.
+  - `PICOCRAFT_VERSION` in CMake feeds binary_info and app.ini.
+  - Saves moved to `/PicoCraft/worldN.sav` and `settings.cfg`. The folder is created if missing, and the old root files are read as a fallback.
+  - Quit writes `/pml/exit.txt`, but only when `/pml` exists.
 - The picotool fetched by the SDK crashes (it is built with WinLibs gcc 16), so CMake sets `PICO_NO_PICOTOOL` and `tools/elf2uf2.py` writes the UF2 instead.
 
 ## Key decisions
@@ -25,7 +30,7 @@ The first full implementation is done for the RP2350. Online and multiplayer fea
 - The portable core (`world`, `worldgen`, `raycast`, `player`, `hud`, `menu`, `noise`) is plain C with no SDK includes. It builds on the host for PNG screenshots and timing (`src/host/`) and can later be ported to an ESP32-P4.
 - The platform layer (`src/platform/`) holds the LCD, keyboard, SD card and save code for the Pico SDK.
 - Rendering: 160×120 RGB565 framebuffer, scaled 2× into a 320×240 viewport, with a static HUD in the bottom 80 rows. Rows are split across both cores. Display updates use DMA with RGB565→RGB666 line expansion.
-- World: a 64×64×64 byte grid in SRAM, organized toroidally in 16×16 chunks streamed around the player. Clouds are a 2D plane in the sky shader, not blocks. Edits are saved to `/picocraft.sav` (world 1) or `/picocraftN.sav` on the SD card. Never write to flash: PicoMultiLoader keeps its Wi-Fi files there.
+- World: a 64×64×64 byte grid in SRAM, organized toroidally in 16×16 chunks streamed around the player. Clouds are a 2D plane in the sky shader, not blocks. Edits are saved to `/PicoCraft/worldN.sav` on the SD card (older builds used the card root). Never write to flash: PicoMultiLoader keeps its Wi-Fi files there.
 - Overclock to 250 MHz. Wi-Fi/CYW43 is left uninitialized.
 
 ## Toolchain (verified on this machine)

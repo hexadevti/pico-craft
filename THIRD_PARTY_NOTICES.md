@@ -16,7 +16,7 @@ whether it ends up in the firmware (`picocraft.uf2`), and its license.
 
 Build-time tools (not part of the firmware): CMake, Ninja, the GNU Arm
 toolchain, Python 3 and [Pillow](https://python-pillow.org/) (used by
-`tools/make_textures.py` and `tools/ppm2png.py`).
+`tools/make_textures.py`, `tools/make_icon.py` and `tools/ppm2png.py`).
 
 ---
 
