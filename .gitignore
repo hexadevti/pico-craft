@@ -2,3 +2,4 @@ build/
 build-host/
 out/
 *.ppm
+build-*/

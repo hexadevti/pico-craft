@@ -9,7 +9,7 @@ include(pico_sdk_import.cmake)
 project(picocraft C CXX ASM)
 # One version for the UF2's binary_info and the PicoMultiLoader app.ini.
 set(PICOCRAFT_VERSION 1.0.0)
-set(PICOCRAFT_AUTHOR "pico-craft" CACHE STRING "Author shown by app loaders")
+set(PICOCRAFT_AUTHOR "hexadevti" CACHE STRING "Author shown by app loaders")
 set(CMAKE_C_STANDARD 11)
 pico_sdk_init()
 
